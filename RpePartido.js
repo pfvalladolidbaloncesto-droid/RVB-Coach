@@ -23,7 +23,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     inputFecha.value = `${anio}-${mes}-${dia}`;
   }
 
-  const equiposDisponibles = ["Infantil B", "Infantil A", "Cadete B", "Cadete A", "Junior B", "Junior A", "Tercera"];
+  const equiposDisponibles = ["Infantil B", "Infantil A", "Cadete B", "Cadete A", "Junior B", "Junior A", "Filial", "Primer Equipo"];
   const estadosDisponibles = ["Completo", "Limitado", "Ausente", "Lesionado"];
 
   function mostrarSpinnerCarga() {
