@@ -315,7 +315,8 @@ document.addEventListener("DOMContentLoaded", () => {
       script.onerror = () => fin(new Error("No se pudo consultar el servidor."));
       script.onload = () => fin(new Error("Respuesta JSONP inválida."));
       Object.entries({...datos, accion, token, callback:cb, _:Date.now()}).forEach(([k,v])=>url.searchParams.set(k,String(v)));
-      script.src = url;
+      script.crossOrigin = "anonymous";
+      script.src = url.toString();
       document.head.appendChild(script);
     });
   }
