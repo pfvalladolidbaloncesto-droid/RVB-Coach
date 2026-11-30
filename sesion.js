@@ -289,6 +289,84 @@ document.addEventListener("DOMContentLoaded", () => {
       estado ? "Subiendo..." : "Subir sesión";
   }
 
+  const API_REGISTRO = "https://script.google.com/macros/s/AKfycbyso6H_FvkRCOu5_y0BxX4pQMPvwpaxH12_lW2MJWyXgEGp4w49rnkvpy2xTBWbrLI33Q/exec";
+  let secuencia = 0;
+  function tokenRegistro() {
+    const sesion = JSON.parse(sessionStorage.getItem("rvb_coach_sesion") || "null");
+    if (!sesion?.token || sesion.exp <= Date.now()) throw new Error("Sesión caducada. Vuelve a iniciar sesión.");
+    return sesion.token;
+  }
+  function consultarRegistro(accion, datos, token) {
+    return new Promise((resolve, reject) => {
+      const cb = `rvbAlta_${Date.now()}${++secuencia}`;
+      const script = document.createElement("script");
+      const url = new URL(API_REGISTRO);
+      let terminado = false;
+      const fin = (error, respuesta) => {
+        if (terminado) return;
+        terminado = true;
+        clearTimeout(timer);
+        script.remove();
+        delete window[cb];
+        if (error) reject(error); else resolve(respuesta);
+      };
+      const timer = setTimeout(() => fin(new Error("No responde Apps Script.")), 25000);
+      window[cb] = r => r?.ok ? fin(null,r) : fin(new Error(r?.error || "Respuesta inválida."));
+      script.onerror = () => fin(new Error("No se pudo consultar el servidor."));
+      script.onload = () => fin(new Error("Respuesta JSONP inválida."));
+      Object.entries({...datos, accion, token, callback:cb, _:Date.now()}).forEach(([k,v])=>url.searchParams.set(k,String(v)));
+      script.src = url;
+      document.head.appendChild(script);
+    });
+  }
+  function decidirDuplicado(registros, datos) {
+    if (!registros.length) return Promise.resolve({modo:"anadir", firma:""});
+    return new Promise(resolve => {
+      const dialog = document.createElement("dialog");
+      dialog.style.cssText = "width:min(90vw,440px);box-sizing:border-box;border:0;border-radius:14px;padding:22px;color:#1f2937;box-shadow:0 12px 40px #0005";
+      const titulo = document.createElement("h2");
+      titulo.textContent = "Entrenamiento ya registrado";
+      const texto = document.createElement("p");
+      const fecha = datos.fecha.split("-").reverse().join("/");
+      texto.textContent = `Para el ${fecha} ya hay ${registros.length === 1 ? "un entrenamiento" : registros.length + " entrenamientos"} de ${datos.entrenamiento} para ${datos.equipo}: ${registros.map(r=>r.minutos+" min").join(", ")}. Nuevo volumen: ${datos.minutos} min. ¿Qué deseas hacer?`;
+      dialog.append(titulo,texto);
+      const selector = document.createElement("select");
+      registros.forEach((r,i)=>selector.add(new Option(`Registro ${i+1}: ${r.minutos} min`,r.firma)));
+      if (registros.length > 1) {
+        const label = document.createElement("label");
+        label.textContent = "Selecciona cuál sobrescribir:";
+        label.append(selector); dialog.append(label);
+        selector.style.cssText = "display:block;width:100%;margin:8px 0;padding:8px";
+      }
+      let terminado = false;
+      const cerrar = modo => {
+        if (terminado) return;
+        terminado = true;
+        const firma = selector.value;
+        dialog.close(); dialog.remove(); resolve({modo,firma});
+      };
+      [["Sobrescribirlo","sobrescribir","#b45309"],["Añadirlo","anadir","#2563eb"],["Cancelar","cancelar","#6b7280"]].forEach(([texto,modo,color])=>{
+        const b = document.createElement("button"); b.type="button"; b.textContent=texto;
+        b.style.cssText=`display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:8px;background:${color};color:white;font-weight:600;cursor:pointer`;
+        b.onclick=()=>cerrar(modo); dialog.append(b);
+      });
+      dialog.addEventListener("cancel",e=>{e.preventDefault();cerrar("cancelar");});
+      document.body.append(dialog); dialog.showModal();
+    });
+  }
+  async function guardarRegistro(datos, decision, registros, token) {
+    const envioId = crypto.randomUUID();
+    const body = new URLSearchParams({...datos, ...decision, accion:"guardarRegistroSesion", token, envioId, firmas:JSON.stringify(registros.map(r=>r.firma))});
+    await fetch(API_REGISTRO,{method:"POST",mode:"no-cors",body});
+    for (let i=0;i<15;i++) {
+      const r = await consultarRegistro("estadoRegistroSesion",{envioId},token);
+      if (r.estado === "ok") return;
+      if (r.estado === "error") throw new Error(r.error);
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+    throw new Error("No se pudo confirmar el guardado. Comprueba la hoja antes de repetir.");
+  }
+
   // SUBIR SESIÓN
 
   btnEnviar.addEventListener("click", async () => {
@@ -337,8 +415,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const tipoActual = entrenamientoInput.value.trim();
     const fechaActual = fechaInput.value;
 
-    const claveBusqueda =
-      `${equipoActual}_${tipoActual}`;
+    const normalizar = v => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g," ").toUpperCase();
+    const claveBusqueda = Object.keys(carpetasDriveIDs).find(k=>normalizar(k)===normalizar(`${equipoActual}_${tipoActual}`));
 
     const idCarpetaSeleccionada =
       carpetasDriveIDs[claveBusqueda];
@@ -362,6 +440,14 @@ document.addEventListener("DOMContentLoaded", () => {
     let formularioEnviado = false;
 
     try {
+
+      const datos = {fecha:fechaActual,equipo:equipoActual,entrenamiento:tipoActual,minutos:duracion};
+      const token = tokenRegistro();
+      btnEnviar.textContent = "Comprobando sesiones...";
+      const consulta = await consultarRegistro("comprobarRegistroSesion",datos,token);
+      if (!Array.isArray(consulta.registros)) throw new Error("Respuesta de comprobación inválida.");
+      const decision = await decidirDuplicado(consulta.registros,datos);
+      if (decision.modo === "cancelar") return;
 
       // PREPARAR ARCHIVO ANTES DE REGISTRAR LA SESIÓN
 
@@ -390,40 +476,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       }
 
-      // REGISTRAR SESIÓN EN GOOGLE FORMS
-
       btnEnviar.textContent = "Registrando sesión...";
-
-      const formData = new URLSearchParams();
-
-      formData.append(
-        "entry.279691575",
-        fechaActual
-      );
-
-      formData.append(
-        "entry.1010684221",
-        equipoActual
-      );
-
-      formData.append(
-        "entry.1004271819",
-        tipoActual
-      );
-
-      formData.append(
-        "entry.152725020",
-        String(duracion)
-      );
-
-      await fetch(
-        "https://docs.google.com/forms/d/1OsUlDQwOkJHkD8w8gIqERg4oP4FulmRmcAx_WoeMs4Y/formResponse",
-        {
-          method: "POST",
-          mode: "no-cors",
-          body: formData
-        }
-      );
+      await guardarRegistro(datos,decision,consulta.registros,token);
 
       formularioEnviado = true;
 
@@ -442,7 +496,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else {
 
         alert(
-          "Solicitud de registro de sesión enviada."
+          "Volumen de sesión guardado correctamente."
         );
 
       }
@@ -462,7 +516,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else {
 
         alert(
-          "Hubo un error al enviar la sesión. Comprueba si se ha registrado antes de volver a intentarlo."
+          "No se pudo completar la operación: " + error.message + " Comprueba la hoja antes de repetir."
         );
 
       }

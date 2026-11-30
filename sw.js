@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-rvb-v32-volumen-lesionados";
+const CACHE_NAME = "coach-rvb-v33-duplicados-sesion";
 const ASSETS = [
   "./",
   "./index.html",

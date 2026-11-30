@@ -1,0 +1,24 @@
+En el Apps Script ACTIVO de login/lesiones (no el de Drive ni PDFs), añade RegistroSesion.gs. Mantén SesionesConsulta.gs (usa sesionFechaISO_). No reemplaces tu doGet/doPost completo: el ZIP contiene una versión antigua sin las ramas de volumen lesionados.
+
+Dentro del try de doGet, justo antes del primer if existente, añade estas ramas como primer if, convirtiendo el primer if anterior en else if:
+
+if (p.accion === "comprobarRegistroSesion") {
+  exigirSesion_(p.token);
+  respuesta = {ok:true, registros:comprobarRegistroSesion_(p)};
+} else if (p.accion === "estadoRegistroSesion") {
+  exigirSesion_(p.token);
+  respuesta = {ok:true, ...estadoRegistroSesion_(p)};
+} else
+
+(El else final debe quedar unido al if anterior ya existente, sin llaves adicionales.)
+
+Dentro de doPost, después de definir p y accion, antes de otras ramas:
+
+if (accion === "guardarRegistroSesion") {
+  procesarRegistroSesionPost_(p);
+  return respuestaPOST_();
+}
+
+Conserva el soporte JSONP rvbAlta_[0-9]+ existente. Guarda y publica una nueva versión de la misma implementación. Sube sesion.js, sesion.html y sw.js a GitHub.
+
+IMPORTANTE: las altas nuevas escriben directamente A:E de Sesion, ya no mediante Google Forms. Comprueba en una copia que las fórmulas, automatizaciones y cálculos funcionan; no se ejecutan triggers de envío de formulario. Sobrescribir cambia solo E, sin borrar filas. Añadir crea una fila nueva. Si hay varias coincidencias se selecciona una para sobrescribir. Los documentos mantienen el mecanismo anterior de Drive (nombre por equipo y fecha); no se reemplazan ni eliminan explícitamente. Si la comprobación falla no se envía el volumen. El bloqueo coordina este proyecto, no ediciones manuales ni otras aplicaciones. No se ha probado contra el servidor real.
