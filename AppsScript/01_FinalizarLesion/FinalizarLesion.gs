@@ -25,7 +25,13 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   let respuesta;
   try {
-    if (p.accion === "comprobarRegistroSesion") {
+    if (p.accion === "comprobarRegistroRPE") {
+      exigirSesion_(p.token);
+      respuesta = {ok:true, registros:comprobarRegistroRPE_(p)};
+    } else if (p.accion === "estadoRegistroRPE") {
+      exigirSesion_(p.token);
+      respuesta = {ok:true, ...estadoRegistroRPE_(p)};
+    } else if (p.accion === "comprobarRegistroSesion") {
       exigirSesion_(p.token);
       respuesta = {ok:true, registros:comprobarRegistroSesion_(p)};
     } else if (p.accion === "estadoRegistroSesion") {
@@ -87,7 +93,11 @@ function doPost(e) {
   const accion = String(p.accion || "");
   const cache = CacheService.getScriptCache();
 
-  if (accion === "guardarRegistroSesion") {
+  if (accion === "guardarRegistroRPE") {
+    procesarRegistroRPEPost_(p);
+    return respuestaPOST_();
+  }
+  if (accion === "guardarRegistroSesion") {
     procesarRegistroSesionPost_(p);
     return respuestaPOST_();
   }

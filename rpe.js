@@ -9,7 +9,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Inicializar fecha actual
   const inputFecha = document.getElementById('fecha');
   if (inputFecha) {
-    inputFecha.value = new Date().toISOString().split('T')[0];
+    inputFecha.value = new Date().toLocaleDateString("sv-SE");
   }
 
   // Sincronizar el slider visualmente en tiempo real
@@ -31,7 +31,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (equipoSeleccionado) {
     const selectEquipo = document.getElementById('equiposel');
-    if (selectEquipo) selectEquipo.value = equipoSeleccionado;
+    if (selectEquipo) {
+      const norm = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toUpperCase();
+      const opcion = [...selectEquipo.options].find(o => norm(o.value) === norm(equipoSeleccionado));
+      selectEquipo.value = opcion ? opcion.value : '';
+    }
   }
 
   // AUTOASIGNAR ENTRENAMIENTO ROBUSTO (PF / Físico -> Físico | Entrenador / Pista -> Pista)
@@ -69,26 +73,17 @@ document.addEventListener("DOMContentLoaded", () => {
     formRpe.addEventListener('submit', async (event) => {
       event.preventDefault();
 
-      const rpeVal = sliderRpe ? sliderRpe.value : "5";
-      const baseUrl = "https://docs.google.com/forms/d/1eca4eShUyVGaxiuB13ONX_dzXynArxuUQmtfFBx5veU/formResponse";
-      
-      const params = new URLSearchParams({
-        "entry.1206689442": document.getElementById('fecha').value,
-        "entry.1144883834": document.getElementById('nombre').value,
-        "entry.697775640": document.getElementById('equiposel').value,
-        "entry.1150680246": document.getElementById('entrenamiento').value,
-        "entry.961295529": rpeVal,
-        "entry.1650450183": document.getElementById('estatus').value,
-        "entry.1691140284": document.getElementById('comentarios').value
-      });
-
+      const btn=formRpe.querySelector('button[type="submit"]');
+      if(btn.disabled)return;
+      const datos={partido:false,fecha:inputFecha.value,id:document.getElementById('nombre').value,equipo:document.getElementById('equiposel').value,entrenamiento:document.getElementById('entrenamiento').value,rpe:sliderRpe.value,status:document.getElementById('estatus').value,comentarios:document.getElementById('comentarios').value};
+      const controles=[...formRpe.querySelectorAll('input,select,textarea,button')];
+      const prev=controles.map(c=>c.disabled);controles.forEach(c=>c.disabled=true);
       try {
-        await fetch(`${baseUrl}?${params.toString()}`, { method: 'POST', mode: 'no-cors' });
-        alert("RPE registrado con éxito");
-        window.location.href = "selector.html";
-      } catch (error) {
-        alert("Error al enviar los datos: " + error);
-      }
+        if(await RegistroRPE.guardar([datos],t=>btn.textContent=t)){
+          alert('RPE registrado correctamente.');window.location.href='selector.html';
+        }
+      } catch(error){alert('No se pudo completar el registro: '+error.message+' Comprueba la hoja antes de repetir.');}
+      finally{controles.forEach((c,i)=>c.disabled=prev[i]);btn.textContent='Enviar';}
     });
   }
 });

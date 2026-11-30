@@ -1,6 +1,5 @@
 
 const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbxjNjsoJvliC8sZPLhLYUS9pcJ19d5uu49szu7RjnPBBMmAM6ZgD515hNhHulAxbsMCwQ/exec";
-const URL_ENVIO_POST = "https://script.google.com/macros/s/AKfycbyZHW0N19vSMNDvH15MJE5eXVdlQ6D4PMJu_s-b9HmChEtAs4djMZietcngKARx6LJX1A/exec";
 
 document.addEventListener("DOMContentLoaded", async () => {
   const etiquetaUsuario = document.getElementById("etiquetaUsuario");
@@ -17,6 +16,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     "Junior B",
     "Junior A",
     "Filial",
+    "Desarrollo",
     "Primer Equipo"
   ];
 
@@ -339,7 +339,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             minutos: row.querySelector(".input-minutos").value,
             status: row.querySelector(".input-status").value,
             equipo: row.querySelector(".input-equipo").value,
-            fecha: inputFecha ? inputFecha.value : ""
+            fecha: inputFecha ? inputFecha.value : "",
+            partido: true
           });
         }
       });
@@ -354,31 +355,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
-      console.log("➡️ [PWA] Datos a enviar:", datosPartido);
-
-      try {
-        btnGuardar.disabled = true;
-        btnGuardar.textContent = "Enviando...";
-
-        await fetch(URL_ENVIO_POST, {
-          method: "POST",
-          mode: "no-cors",
-          body: JSON.stringify(datosPartido)
-        });
-
-        console.log("✅ [PWA] Petición enviada en modo no-cors.");
-
-        alert("Petición de RPE partido enviada.");
-
-      } catch (error) {
-        console.error("❌ [PWA] Error crítico en el fetch:", error);
-
-        alert("Hubo un error al enviar los datos.");
-
-      } finally {
-        btnGuardar.disabled = false;
-        btnGuardar.textContent = "Enviar RPE partido";
+      if (datosPartido.some(j=>!j.id.trim()||!j.fecha||j.minutos.trim()===''||!Number.isInteger(Number(j.minutos))||Number(j.minutos)<0||Number(j.minutos)>1440)) {
+        alert('Comprueba ID, fecha y minutos de todas las filas activas. Introduce 0 si no jugó.');return;
       }
+      const controles=[...gridContainer.querySelectorAll('input,select'),inputFecha,btnGuardar,btnVolver];
+      const prev=controles.map(c=>c.disabled);controles.forEach(c=>c.disabled=true);
+      try {
+        if(await RegistroRPE.guardar(datosPartido,t=>btnGuardar.textContent=t))alert('RPE partido guardado correctamente.');
+      } catch(error){alert('No se pudo completar el registro: '+error.message+' Comprueba la hoja antes de repetir.');}
+      finally{controles.forEach((c,i)=>c.disabled=prev[i]);btnGuardar.textContent='Enviar RPE partido';}
     });
   }
 });
