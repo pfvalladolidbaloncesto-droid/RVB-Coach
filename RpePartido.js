@@ -1,3 +1,4 @@
+
 const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbxjNjsoJvliC8sZPLhLYUS9pcJ19d5uu49szu7RjnPBBMmAM6ZgD515hNhHulAxbsMCwQ/exec";
 const URL_ENVIO_POST = "https://script.google.com/macros/s/AKfycbyZHW0N19vSMNDvH15MJE5eXVdlQ6D4PMJu_s-b9HmChEtAs4djMZietcngKARx6LJX1A/exec";
 
@@ -8,26 +9,65 @@ document.addEventListener("DOMContentLoaded", async () => {
   const btnGuardar = document.getElementById("btnGuardar");
   const btnVolver = document.getElementById("btnVolver");
 
+  const equiposDisponibles = [
+    "Infantil B",
+    "Infantil A",
+    "Cadete B",
+    "Cadete A",
+    "Junior B",
+    "Junior A",
+    "Filial",
+    "Primer Equipo"
+  ];
+
+  const estadosDisponibles = [
+    "Completo",
+    "Limitado",
+    "Ausente",
+    "Lesionado"
+  ];
+
+  // NORMALIZACIÓN DE LOS NOMBRES DE EQUIPOS
+  function normalizarEquipo(equipo) {
+    return String(equipo || "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .toUpperCase();
+  }
+
   const usuarioActual = localStorage.getItem("Usuario") || "Usuario";
-  const equipoSeleccionado = localStorage.getItem("Equipo") || localStorage.getItem("equipoUsuario") || "Junior A";
+
+  const equipoOriginal =
+    localStorage.getItem("Equipo") ||
+    localStorage.getItem("equipoUsuario") ||
+    "Junior A";
+
+  // Obtener el nombre correcto del equipo
+  const equipoSeleccionado =
+    equiposDisponibles.find(eq =>
+      normalizarEquipo(eq) === normalizarEquipo(equipoOriginal)
+    ) || equipoOriginal.trim();
+
+  console.log("Equipo original:", equipoOriginal);
+  console.log("Equipo normalizado:", equipoSeleccionado);
 
   if (etiquetaUsuario) {
-    etiquetaUsuario.textContent = `Usuario: ${usuarioActual} (PF) - Equipo: ${equipoSeleccionado}`;
+    etiquetaUsuario.textContent =
+      `Usuario: ${usuarioActual} (PF) - Equipo: ${equipoSeleccionado}`;
   }
 
   if (inputFecha) {
     const hoy = new Date();
     const anio = hoy.getFullYear();
-    const mes = String(hoy.getMonth() + 1).padStart(2, '0');
-    const dia = String(hoy.getDate()).padStart(2, '0');
+    const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+    const dia = String(hoy.getDate()).padStart(2, "0");
+
     inputFecha.value = `${anio}-${mes}-${dia}`;
   }
 
-  const equiposDisponibles = ["Infantil B", "Infantil A", "Cadete B", "Cadete A", "Junior B", "Junior A", "Filial", "Primer Equipo"];
-  const estadosDisponibles = ["Completo", "Limitado", "Ausente", "Lesionado"];
-
   function mostrarSpinnerCarga() {
     if (!gridContainer) return;
+
     gridContainer.innerHTML = `
       <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 50px 0; gap: 15px;">
         <div class="spinner" style="border: 4px solid #e5e7eb; border-top: 4px solid #3b82f6; border-radius: 50%; width: 45px; height: 45px; animation: spin 1s linear infinite;"></div>
@@ -39,12 +79,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!document.getElementById("spinner-style")) {
     const styleSheet = document.createElement("style");
     styleSheet.id = "spinner-style";
-    styleSheet.textContent = `@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`;
+
+    styleSheet.textContent = `
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+    `;
+
     document.head.appendChild(styleSheet);
   }
 
   function construirGrid(idsPlantilla) {
     if (!gridContainer) return;
+
     gridContainer.innerHTML = "";
 
     const headerRow = document.createElement("div");
@@ -56,6 +104,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     headerRow.style.padding = "4px 8px";
     headerRow.style.fontSize = "0.85rem";
     headerRow.style.color = "#4b5563";
+
     headerRow.innerHTML = `
       <div></div>
       <div>ID</div>
@@ -63,6 +112,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <div>Estatus</div>
       <div>Equipo</div>
     `;
+
     gridContainer.appendChild(headerRow);
 
     const totalFilas = idsPlantilla.length + 3;
@@ -73,63 +123,127 @@ document.addEventListener("DOMContentLoaded", async () => {
       const switchActivo = tieneId;
 
       const row = document.createElement("div");
-      row.className = `grid-row ${!switchActivo ? 'disabled' : ''}`;
+      row.className = `grid-row ${!switchActivo ? "disabled" : ""}`;
 
+      // GENERAR OPCIONES DE EQUIPO
       let opcionesEquipoHtml = "";
+
+      const equipoReconocido = equiposDisponibles.some(
+        eq => normalizarEquipo(eq) === normalizarEquipo(equipoSeleccionado)
+      );
+
+      if (!equipoReconocido) {
+        opcionesEquipoHtml += `
+          <option value="" selected disabled>Seleccionar equipo</option>
+        `;
+      }
+
       equiposDisponibles.forEach(eq => {
-        const selected = (eq === equipoSeleccionado) ? "selected" : "";
-        opcionesEquipoHtml += `<option value="${eq}" ${selected}>${eq}</option>`;
+        const selected =
+          normalizarEquipo(eq) === normalizarEquipo(equipoSeleccionado)
+            ? "selected"
+            : "";
+
+        opcionesEquipoHtml += `
+          <option value="${eq}" ${selected}>${eq}</option>
+        `;
       });
 
+      // GENERAR OPCIONES DE ESTATUS
       let opcionesEstadoHtml = "";
+
       estadosDisponibles.forEach(est => {
-        const selected = (est === "Completo") ? "selected" : "";
-        opcionesEstadoHtml += `<option value="${est}" ${selected}>${est}</option>`;
+        const selected = est === "Completo" ? "selected" : "";
+
+        opcionesEstadoHtml += `
+          <option value="${est}" ${selected}>${est}</option>
+        `;
       });
 
       row.innerHTML = `
         <div style="text-align: center;">
-          <input type="checkbox" class="row-switch" ${switchActivo ? 'checked' : ''} />
+          <input
+            type="checkbox"
+            class="row-switch"
+            ${switchActivo ? "checked" : ""}
+          />
         </div>
+
         <div>
-          <input type="text" class="input-id" value="${idValor}" placeholder="ID Jugador" ${!switchActivo ? 'disabled' : ''} />
+          <input
+            type="text"
+            class="input-id"
+            placeholder="ID Jugador"
+            ${!switchActivo ? "disabled" : ""}
+          />
         </div>
+
         <div>
-          <input type="number" class="input-minutos" min="0" step="1" placeholder="Min" ${!switchActivo ? 'disabled' : ''} />
+          <input
+            type="number"
+            class="input-minutos"
+            min="0"
+            step="1"
+            placeholder="Min"
+            ${!switchActivo ? "disabled" : ""}
+          />
         </div>
+
         <div>
-          <select class="input-status" ${!switchActivo ? 'disabled' : ''}>
+          <select
+            class="input-status"
+            ${!switchActivo ? "disabled" : ""}
+          >
             ${opcionesEstadoHtml}
           </select>
         </div>
+
         <div>
-          <select class="input-equipo" ${!switchActivo ? 'disabled' : ''}>
+          <select
+            class="input-equipo"
+            ${!switchActivo ? "disabled" : ""}
+          >
             ${opcionesEquipoHtml}
           </select>
         </div>
       `;
 
+      row.querySelector(".input-id").value = idValor;
+
       const rowSwitch = row.querySelector(".row-switch");
-      const inputsFila = row.querySelectorAll("input:not(.row-switch), select");
+      const inputsFila = row.querySelectorAll(
+        "input:not(.row-switch), select"
+      );
+
       const inputMinutos = row.querySelector(".input-minutos");
 
       inputMinutos.addEventListener("input", (e) => {
         let val = e.target.value;
-        val = val.replace(/[^0-9]/g, '');
+
+        val = val.replace(/[^0-9]/g, "");
+
         if (val !== "" && parseInt(val, 10) < 0) {
           val = "0";
         }
+
         e.target.value = val;
       });
 
       rowSwitch.addEventListener("change", () => {
         const activo = rowSwitch.checked;
+
         if (activo) {
           row.classList.remove("disabled");
-          inputsFila.forEach(input => input.removeAttribute("disabled"));
+
+          inputsFila.forEach(input =>
+            input.removeAttribute("disabled")
+          );
         } else {
           row.classList.add("disabled");
-          inputsFila.forEach(input => input.setAttribute("disabled", "true"));
+
+          inputsFila.forEach(input =>
+            input.setAttribute("disabled", "true")
+          );
         }
       });
 
@@ -137,31 +251,62 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  // CARGAR PLANTILLA
   mostrarSpinnerCarga();
 
-  const cacheClave = `plantilla_${equipoSeleccionado}`;
+  const cacheClave = `plantilla_${normalizarEquipo(equipoSeleccionado)}`;
+
   let idsPlantilla = [];
   let datosCargados = false;
 
   try {
-    const response = await fetch(`${URL_APPS_SCRIPT}?equipo=${encodeURIComponent(equipoSeleccionado)}`);
+    // Conservamos el equipo original en la consulta
+    // para no alterar el funcionamiento del Apps Script.
+    const response = await fetch(
+      `${URL_APPS_SCRIPT}?equipo=${encodeURIComponent(equipoOriginal)}`
+    );
+
     const jugadoresRed = await response.json();
-    
+
     if (Array.isArray(jugadoresRed) && jugadoresRed.length > 0) {
-      localStorage.setItem(cacheClave, JSON.stringify(jugadoresRed));
-      idsPlantilla = jugadoresRed.map(j => (typeof j === 'string' ? j : (j.usuario || j.id || '')));
+      localStorage.setItem(
+        cacheClave,
+        JSON.stringify(jugadoresRed)
+      );
+
+      idsPlantilla = jugadoresRed.map(j =>
+        typeof j === "string"
+          ? j
+          : (j.usuario || j.id || "")
+      );
+
       datosCargados = true;
     }
+
   } catch (error) {
-    console.error("Error al consultar Google Apps Script en red:", error);
+    console.error(
+      "Error al consultar Google Apps Script en red:",
+      error
+    );
   }
 
+  // RECUPERAR DATOS DE LA CACHÉ
   if (!datosCargados) {
-    const datosCache = localStorage.getItem(cacheClave);
+    const datosCache =
+      localStorage.getItem(cacheClave) ||
+      localStorage.getItem(`plantilla_${equipoOriginal}`) ||
+      localStorage.getItem(`plantilla_${equipoSeleccionado}`);
+
     if (datosCache) {
       try {
         const jugadoresCache = JSON.parse(datosCache);
-        idsPlantilla = jugadoresCache.map(j => (typeof j === 'string' ? j : (j.usuario || j.id || '')));
+
+        idsPlantilla = jugadoresCache.map(j =>
+          typeof j === "string"
+            ? j
+            : (j.usuario || j.id || "")
+        );
+
       } catch (e) {
         console.error("Error al leer caché:", e);
       }
@@ -170,20 +315,24 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   construirGrid(idsPlantilla);
 
+  // VOLVER AL MENÚ
   if (btnVolver) {
     btnVolver.addEventListener("click", () => {
       window.location.href = "menu_principal.html";
     });
   }
 
+  // ENVIAR DATOS DEL PARTIDO
   if (btnGuardar) {
     btnGuardar.textContent = "Enviar RPE partido";
+
     btnGuardar.addEventListener("click", async () => {
-      const filas = gridContainer.querySelectorAll(".grid-row:not(.grid-header)");
+      const filas = gridContainer.querySelectorAll(".grid-row");
       const datosPartido = [];
 
       filas.forEach(row => {
         const rowSwitch = row.querySelector(".row-switch").checked;
+
         if (rowSwitch) {
           datosPartido.push({
             id: row.querySelector(".input-id").value,
@@ -200,6 +349,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
+      if (datosPartido.some(jugador => !jugador.equipo)) {
+        alert("Hay jugadores activos sin equipo seleccionado.");
+        return;
+      }
+
       console.log("➡️ [PWA] Datos a enviar:", datosPartido);
 
       try {
@@ -212,11 +366,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           body: JSON.stringify(datosPartido)
         });
 
-        console.log("✅ [PWA] Petición enviada correctamente (modo no-cors).");
-        alert("Datos de RPE partido enviados correctamente al Spreadsheet.");
+        console.log("✅ [PWA] Petición enviada en modo no-cors.");
+
+        alert("Petición de RPE partido enviada.");
+
       } catch (error) {
         console.error("❌ [PWA] Error crítico en el fetch:", error);
+
         alert("Hubo un error al enviar los datos.");
+
       } finally {
         btnGuardar.disabled = false;
         btnGuardar.textContent = "Enviar RPE partido";
