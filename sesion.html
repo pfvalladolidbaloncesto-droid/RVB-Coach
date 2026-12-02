@@ -67,7 +67,8 @@
       margin-bottom: 6px;
     }
 
-    .form-group input {
+    .form-group input,
+    .form-group select {
       width: 100%;
       padding: 10px 12px;
       border: 1px solid #d1d5db;
@@ -77,7 +78,8 @@
       background-color: #f9fafb;
     }
 
-    .form-group input:disabled {
+    .form-group input:disabled,
+    .form-group select:disabled {
       background-color: #f3f4f6;
       color: #6b7280;
     }
@@ -201,12 +203,27 @@
 
     <div class="form-group">
       <label for="Entrenamiento1">Entrenamiento</label>
-      <input type="text" id="Entrenamiento1" disabled>
+      <select id="Entrenamiento1">
+        <option value="" disabled>Selecciona un entrenamiento</option>
+        <option value="Pista">Pista</option>
+        <option value="Físico">Físico</option>
+      </select>
     </div>
 
     <div class="form-group">
       <label for="Equipo">Equipo</label>
-      <input type="text" id="Equipo" disabled>
+      <select id="Equipo">
+        <option value="" disabled>Selecciona un equipo</option>
+        <option value="Infantil B">Infantil B</option>
+          <option value="Infantil A">Infantil A</option>
+          <option value="Cadete B">Cadete B</option>
+          <option value="Cadete A">Cadete A</option>
+          <option value="Junior B">Junior B</option>
+          <option value="Junior A">Junior A</option>
+          <option value="Filial">Filial</option>
+          <option value="Desarrollo">Desarrollo</option>
+          <option value="Primer Equipo">Primer Equipo</option>
+      </select>
     </div>
 
     <div class="form-group">
@@ -305,7 +322,7 @@
     <input type="hidden" name="folderId" id="inputFolderId">
   </form>
 
-  <script src="sesion.js?v=4"></script>
+  <script src="sesion.js?v=6"></script>
 
 </body>
 </html>
