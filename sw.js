@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-rvb-v35-registro-rpe";
+const CACHE_NAME = "coach-rvb-v37-selector-entrenamiento";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,6 +6,8 @@ const ASSETS = [
   "./style.css",
   "./app.js",
   "./sesion_guard.js",
+  "./sesion.html",
+  "./sesion.js?v=6",
   "./finalizar_lesion.html",
   "./finalizar_lesion.js",
   "./registrar_lesion.html",
