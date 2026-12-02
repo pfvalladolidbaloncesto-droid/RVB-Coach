@@ -18,30 +18,47 @@ document.addEventListener("DOMContentLoaded", () => {
     String(hoy.getMonth() + 1).padStart(2, "0") + "-" +
     String(hoy.getDate()).padStart(2, "0");
 
+  const normalizar = v => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g," ").toUpperCase();
+
   // RECUPERAR EQUIPO Y ROL
 
   const equipoGuardado =
-    localStorage.getItem("Equipo") || "Junior A";
+    localStorage.getItem("Equipo") ||
+    localStorage.getItem("equipoUsuario") ||
+    localStorage.getItem("EquipoPorDefecto") || "";
 
   const rolGuardado =
     localStorage.getItem("Rol") ||
     localStorage.getItem("rolUsuario") ||
+    localStorage.getItem("RolPorDefecto") ||
     "Físico";
 
-  equipoInput.value = equipoGuardado.trim();
-  entrenamientoInput.value = rolGuardado.trim();
+  // El equipo elegido aquí no modifica el equipo del menú principal.
+  const opcionEquipo = Array.from(equipoInput.options).find(
+    opcion => opcion.value && normalizar(opcion.value) === normalizar(equipoGuardado)
+  );
+  equipoInput.value = opcionEquipo ? opcionEquipo.value : "";
+  // Selección inicial según el rol del menú; no modifica el rol guardado.
+  const rolNormalizado = normalizar(rolGuardado);
+  if (["PF", "FISICO", "PREPARADOR FISICO"].includes(rolNormalizado)) {
+    entrenamientoInput.value = "Físico";
+  } else if (["ENTRENADOR", "PISTA"].includes(rolNormalizado)) {
+    entrenamientoInput.value = "Pista";
+  } else {
+    entrenamientoInput.value = "";
+  }
 
-  if (
-    rolGuardado.includes("Físico") ||
-    rolGuardado.includes("Fisico") ||
-    !duracionInput.value
-  ) {
+  if (!duracionInput.value || entrenamientoInput.value === "Físico") {
     duracionInput.value = 55;
   }
 
   // CARPETAS DE GOOGLE DRIVE
 
   const carpetasDriveIDs = {
+    "Primer Equipo_Pista": "1Yx6gMlt2aFzM5L7XUsas1KKNO8Ru_9d_",
+    "Primer Equipo_Físico": "1JRmFxbb4GPUBMHp0M0KEmuWzA63jdv8V",
+    "Primer Equipo_Fisico": "1JRmFxbb4GPUBMHp0M0KEmuWzA63jdv8V",
+
     "Filial_Pista": "1-7UDm_-m7CqnqDhYfCjzT8WF57KRCSJT",
     "Filial_Físico": "1cLib9Sq4OeB_zFreR-S72cA7b5-GCcGJ",
     "Filial_Fisico": "1cLib9Sq4OeB_zFreR-S72cA7b5-GCcGJ",
@@ -283,6 +300,8 @@ document.addEventListener("DOMContentLoaded", () => {
     btnDocumento.disabled = estado;
     btnEliminar.disabled = estado;
     fechaInput.disabled = estado;
+    equipoInput.disabled = estado;
+    entrenamientoInput.disabled = estado;
     duracionInput.disabled = estado;
 
     btnEnviar.textContent =
@@ -416,16 +435,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const tipoActual = entrenamientoInput.value.trim();
     const fechaActual = fechaInput.value;
 
-    const normalizar = v => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g," ").toUpperCase();
     const claveBusqueda = Object.keys(carpetasDriveIDs).find(k=>normalizar(k)===normalizar(`${equipoActual}_${tipoActual}`));
 
     const idCarpetaSeleccionada =
       carpetasDriveIDs[claveBusqueda];
 
-    if (!idCarpetaSeleccionada) {
+    if (archivoSeleccionado && !idCarpetaSeleccionada) {
 
       alert(
-        `No existe una carpeta asociada a ${equipoActual} - ${tipoActual}.`
+        `No existe una carpeta asociada a ${equipoActual} - ${tipoActual}. Elimina el archivo adjunto para registrar solo el volumen.`
       );
 
       console.error(
