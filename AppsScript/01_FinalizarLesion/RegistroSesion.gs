@@ -1,6 +1,6 @@
 /* Añadir al proyecto de login. Integrar las ramas de INTEGRACION_SESION.txt. */
 function registroSesionContexto_(p) {
-  const equipos = ['Filial','Desarrollo','Junior A','Junior B','Cadete A','Cadete B','Infantil A','Infantil B'];
+  const equipos = ['Primer Equipo','Filial','Desarrollo','Junior A','Junior B','Cadete A','Cadete B','Infantil A','Infantil B'];
   const equipo = equipos.find(x => normalizar_(x) === normalizar_(p.equipo));
   const tipo = ['Pista','Físico'].find(x => normalizar_(x) === normalizar_(p.entrenamiento));
   if (!equipo || !tipo) throw new Error('Equipo o entrenamiento no válido.');
